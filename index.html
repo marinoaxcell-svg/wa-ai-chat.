@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp AI Character Chat (Single File)</title>
+  <style>
+    :root {
+      --wa-teal-dark: #008069;
+      --wa-teal: #00a884;
+      --wa-bg-app: #efeae2;
+      --wa-bg-sidebar: #ffffff;
+      --wa-bg-header: #f0f2f5;
+      --wa-bubble-out: #d9fdd3;
+      --wa-bubble-in: #ffffff;
+      --wa-text-primary: #111b21;
+      --wa-text-secondary: #667781;
+      --wa-border: #e9edef;
+      --wa-hover: #f5f6f6;
+      --wa-active: #f0f2f5;
+      --wa-blue-tick: #53bdeb;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+
+    body { background-color: #d1d7db; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+
+    .top-backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 127px; background-color: var(--wa-teal); z-index: 0; }
+
+    .app-container { position: relative; z-index: 1; width: 100%; max-width: 1440px; height: 96vh; background-color: var(--wa-bg-sidebar); box-shadow: 0 6px 18px rgba(11, 20, 26, 0.15); display: flex; overflow: hidden; }
+
+    @media (max-width: 900px) { .app-container { height: 100vh; max-width: 100%; } .top-backdrop { display: none; } }
+
+    .sidebar { width: 35%; min-width: 310px; max-width: 430px; border-right: 1px solid var(--wa-border); display: flex; flex-direction: column; background: var(--wa-bg-sidebar); }
+
+    .sidebar-header, .chat-header { height: 60px; background-color: var(--wa-bg-header); padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; }
+    .chat-header { border-bottom: 1px solid var(--wa-border); z-index: 2; }
+
+    .avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #fff; flex-shrink: 0; overflow: hidden; user-select: none; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-lg { width: 48px; height: 48px; font-size: 20px; }
+
+    .header-actions { display: flex; align-items: center; gap: 4px; }
+
+    .icon-btn { background: transparent; border: none; cursor: pointer; padding: 8px; border-radius: 50%; color: #54656f; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .icon-btn:hover { background-color: rgba(0, 0, 0, 0.06); }
+
+    .btn-new-char { background-color: var(--wa-teal); color: #fff; border: none; padding: 7px 13px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-new-char:hover { background-color: var(--wa-teal-dark); }
+
+    .search-box { padding: 8px 12px; border-bottom: 1px solid var(--wa-border); background: #fff; }
+    .search-input-wrap { background-color: var(--wa-bg-header); border-radius: 8px; padding: 6px 12px; display: flex; align-items: center; gap: 10px; }
+    .search-input-wrap input { border: none; background: transparent; width: 100%; outline: none; font-size: 14px; }
+
+    .chat-list { flex: 1; overflow-y: auto; }
+
+    .chat-item { display: flex; align-items: center; padding: 12px 16px; gap: 14px; cursor: pointer; border-bottom: 1px solid #f5f6f6; }
+    .chat-item:hover { background-color: var(--wa-hover); }
+    .chat-item.active { background-color: var(--wa-active); }
+
+    .chat-item-info { flex: 1; min-width: 0; }
+    .chat-item-top, .chat-item-bottom { display: flex; justify-content: space-between; align-items: center; }
+    .chat-item-top { margin-bottom: 4px; }
+
+    .chat-name { font-size: 16px; font-weight: 500; color: var(--wa-text-primary); display: flex; align-items: center; gap: 6px; }
+    .gender-badge { font-size: 11px; padding: 1px 6px; border-radius: 10px; font-weight: 600; }
+    .gender-female { background: #fce7f3; color: #db2777; }
+    .gender-male { background: #dbeafe; color: #2563eb; }
+    .chat-time, .chat-preview { font-size: 12px; color: var(--wa-text-secondary); }
+    .chat-preview { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+
+    .chat-area { flex: 1; display: flex; flex-direction: column; background-color: var(--wa-bg-app); position: relative; }
+    .chat-area::before { content: ""; position: absolute; inset: 0; opacity: 0.06; pointer-events: none; background-image: radial-gradient(#111b21 1px, transparent 1px), radial-gradient(#111b21 1px, transparent 1px); background-size: 28px 28px; background-position: 0 0, 14px 14px; }
+
+    .chat-header-left { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .chat-header-meta h3 { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .chat-header-meta p { font-size: 12.5px; color: var(--wa-text-secondary); }
+    .typing-text { color: var(--wa-teal-dark) !important; font-weight: 600; }
+    .back-btn-mobile { display: none; }
+
+    @media (max-width: 768px) {
+      .sidebar { width: 100%; max-width: 100%; }
+      .sidebar.hidden-mobile, .chat-area.hidden-mobile { display: none; }
+      .back-btn-mobile { display: flex; }
+    }
+
+    .messages-container { flex: 1; padding: 18px 6%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; z-index: 1; }
+
+    .encryption-notice { align-self: center; background-color: #ffeecd; color: #54656f; font-size: 12px; padding: 6px 14px; border-radius: 8px; margin-bottom: 12px; text-align: center; max-width: 520px; }
+
+    .message-row { display: flex; width: 100%; margin-bottom: 3px; align-items: center; gap: 6px; }
+    .message-row.outgoing { justify-content: flex-end; }
+    .message-row.incoming { justify-content: flex-start; }
+
+    .reply-action-btn { opacity: 0; background: rgba(255, 255, 255, 0.85); border: none; border-radius: 50%; width: 26px; height: 26px; cursor: pointer; font-size: 13px; color: #54656f; transition: opacity 0.15s; }
+    .message-row:hover .reply-action-btn { opacity: 1; }
+
+    .bubble { position: relative; max-width: 68%; padding: 7px 10px 8px 11px; border-radius: 8px; font-size: 14.5px; line-height: 1.42; color: var(--wa-text-primary); box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13); word-wrap: break-word; }
+    @media (max-width: 768px) { .bubble { max-width: 82%; } }
+
+    .message-row.outgoing .bubble { background-color: var(--wa-bubble-out); border-top-right-radius: 0; }
+    .message-row.incoming .bubble { background-color: var(--wa-bubble-in); border-top-left-radius: 0; }
+
+    .message-row.outgoing .bubble::after { content: ""; position: absolute; top: 0; right: -8px; border-top: 8px solid var(--wa-bubble-out); border-right: 8px solid transparent; }
+    .message-row.incoming .bubble::before { content: ""; position: absolute; top: 0; left: -8px; border-top: 8px solid var(--wa-bubble-in); border-left: 8px solid transparent; }
+
+    .quoted-box { background: rgba(0, 0, 0, 0.05); border-left: 4px solid var(--wa-teal); border-radius: 5px; padding: 5px 8px; margin-bottom: 6px; font-size: 12.5px; color: #54656f; }
+    .quoted-box strong { display: block; color: var(--wa-teal-dark); font-size: 11.5px; margin-bottom: 2px; }
+
+    .chat-img { width: 250px; max-width: 100%; max-height: 280px; object-fit: cover; border-radius: 6px; display: block; margin-bottom: 5px; cursor: pointer; }
+
+    .sticker-bubble { background: transparent !important; box-shadow: none !important; font-size: 64px; line-height: 1.1; padding: 2px 6px; }
+    .sticker-bubble::before, .sticker-bubble::after { display: none !important; }
+
+    .vn-player { display: flex; align-items: center; gap: 10px; min-width: 210px; padding: 4px 2px; }
+    .vn-play-btn { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--wa-teal); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .vn-waveform { flex: 1; display: flex; align-items: center; gap: 2px; height: 24px; }
+    .vn-bar { width: 3px; background: #8696a0; border-radius: 2px; }
+    .vn-player.playing .vn-bar { background: var(--wa-teal); animation: wavePulse 0.6s infinite alternate; }
+    @keyframes wavePulse { from { transform: scaleY(0.6); } to { transform: scaleY(1.25); } }
+    .vn-duration { font-size: 11px; color: var(--wa-text-secondary); }
+
+    .bubble-meta { float: right; margin-left: 10px; margin-top: 4px; display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--wa-text-secondary); }
+    .ticks { color: var(--wa-blue-tick); font-size: 13px; font-weight: bold; letter-spacing: -2px; }
+
+    .reply-preview-bar { background: #f0f2f5; padding: 8px 16px; border-top: 1px solid #d1d7db; display: none; align-items: center; justify-content: space-between; z-index: 2; }
+    .reply-preview-content { border-left: 4px solid var(--wa-teal); padding-left: 10px; font-size: 13px; color: #54656f; }
+
+    .sticker-picker { position: absolute; bottom: 68px; left: 16px; background: #fff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.18); padding: 12px; display: none; grid-template-columns: repeat(5, 1fr); gap: 8px; z-index: 10; }
+    .sticker-picker.open { display: grid; }
+    .sticker-item { font-size: 30px; cursor: pointer; text-align: center; padding: 4px; border-radius: 8px; }
+    .sticker-item:hover { background: #f0f2f5; }
+
+    .chat-footer { min-height: 62px; background-color: var(--wa-bg-header); padding: 8px 14px; display: flex; align-items: center; gap: 8px; z-index: 2; }
+    .message-input { flex: 1; background-color: #fff; border: none; border-radius: 8px; padding: 11px 14px; font-size: 15px; outline: none; }
+
+    .action-circle-btn { background-color: var(--wa-teal); color: #fff; border: none; width: 42px; height: 42px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    .action-circle-btn.recording { background-color: #ef4444; }
+
+    .recording-bar { flex: 1; background: #fee2e2; color: #dc2626; padding: 10px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; display: none; align-items: center; justify-content: space-between; }
+
+    .empty-chat-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; z-index: 1; color: #41525d; }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(11, 20, 26, 0.55); display: none; align-items: center; justify-content: center; z-index: 99; padding: 16px; }
+    .modal-overlay.open { display: flex; }
+    .modal-card { background: #fff; width: 100%; max-width: 490px; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); }
+    .modal-header { background-color: var(--wa-teal-dark); color: #fff; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 18px 20px; max-height: 75vh; overflow-y: auto; display: flex; flex-direction: column; gap: 13px; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group label { font-size: 13px; font-weight: 600; color: #3b4a54; }
+    .form-group input, .form-group select, .form-group textarea { padding: 9px 12px; border: 1px solid #d1d7db; border-radius: 8px; font-size: 14px; outline: none; font-family: inherit; }
+    .form-group textarea { resize: vertical; min-height: 70px; }
+    .avatar-upload-preview { display: flex; align-items: center; gap: 14px; }
+    .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font-size: 12px; padding: 5px 10px; border-radius: 14px; background: #f0f2f5; border: 1px solid #d1d7db; cursor: pointer; color: #3b4a54; }
+    .chip:hover { background: #d9fdd3; border-color: var(--wa-teal); }
+    .modal-footer { padding: 14px 20px; background: var(--wa-bg-header); display: flex; justify-content: space-between; align-items: center; }
+    .btn-primary { background: var(--wa-teal); color: #fff; border: none; padding: 9px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .btn-danger { background: #fee2e2; color: #dc2626; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .btn-secondary { background: #e9edef; color: #3b4a54; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .wallpaper-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .wp-swatch { height: 54px; border-radius: 8px; border: 2px solid #d1d7db; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+    .wp-swatch.selected { border-color: var(--wa-teal); }
+
+    .lightbox-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 150; padding: 20px; }
+    .lightbox-overlay.open { display: flex; }
+    .lightbox-overlay img { max-width: 92vw; max-height: 82vh; border-radius: 8px; }
+    .lightbox-close { position: absolute; top: 20px; right: 20px; color: #fff; background: rgba(0,0,0,0.5); border: none; width: 40px; height: 40px; border-radius: 50%; font-size: 22px; cursor: pointer; }
+
+    .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #111b21; color: #fff; padding: 10px 20px; border-radius: 8px; font-size: 14px; z-index: 200; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="top-backdrop"></div>
+
+  <div class="app-container">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="avatar" style="background:#008069;">W</div>
+          <span style="font-weight:600;color:#111b21;">WhatsApp AI</span>
+        </div>
+        <div class="header-actions">
+          <button class="btn-new-char" onclick="openCharacterModal()">+ Karakter</button>
+          <button class="icon-btn" title="Pengaturan AI" onclick="openSettingsModal()">⚙️</button>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <div class="search-input-wrap">
+          <span>🔍</span>
+          <input type="text" id="searchInput" placeholder="Cari karakter..." oninput="renderChatList()" />
+        </div>
+      </div>
+
+      <div class="chat-list" id="chatList"></div>
+    </aside>
+
+    <main class="chat-area" id="chatArea">
+      <div class="empty-chat-screen" id="emptyScreen">
+        <h2 style="font-weight:300;font-size:28px;margin-bottom:8px;">WhatsApp Character AI</h2>
+        <p>Buat atau edit karakter cewek/cowok, atur kepribadiannya, lalu kirim teks, foto, stiker, dan Voice Note dua arah.</p>
+        <p style="margin-top:12px;font-size:13px;color:#667781;">Pilih karakter dari sidebar atau buat yang baru.</p>
+      </div>
+
+      <div id="activeChatWrapper" style="display:none;flex-direction:column;height:100%;">
+        <header class="chat-header">
+          <div class="chat-header-left" onclick="editCurrentCharacter()">
+            <button class="icon-btn back-btn-mobile" onclick="event.stopPropagation(); backToSidebar()">←</button>
+            <div class="avatar" id="headerAvatar">A</div>
+            <div class="chat-header-meta">
+              <h3 id="headerName">Nama</h3>
+              <p id="headerStatus">online</p>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button class="icon-btn" title="Minta Karakter Kirim Foto" onclick="requestCharacterPhoto()">📸</button>
+            <button class="icon-btn" title="Minta Karakter Kirim Voice Note" onclick="requestCharacterVN()">🎙️</button>
+            <button class="icon-btn" title="Ganti Wallpaper" onclick="openWallpaperModal()">🖼️</button>
+            <button class="icon-btn" title="Edit Karakter" onclick="editCurrentCharacter()">✏️</button>
+            <button class="icon-btn" title="Hapus Chat" onclick="clearChatHistory()">🗑️</button>
+          </div>
+        </header>
+
+        <div class="messages-container" id="messagesContainer"></div>
+
+        <div class="reply-preview-bar" id="replyPreviewBar">
+          <div class="reply-preview-content">
+            <strong id="replySenderName" style="color:var(--wa-teal-dark);font-size:12px;">Membalas</strong>
+            <div id="replyPreviewText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;"></div>
+          </div>
+          <button class="icon-btn" onclick="cancelReply()">✕</button>
+        </div>
+
+        <div class="sticker-picker" id="stickerPicker">
+          <span class="sticker-item" onclick="sendSticker('🥰')">🥰</span>
+          <span class="sticker-item" onclick="sendSticker('😂')">😂</span>
+          <span class="sticker-item" onclick="sendSticker('🥺')">🥺</span>
+          <span class="sticker-item" onclick="sendSticker('😤')">😤</span>
+          <span class="sticker-item" onclick="sendSticker('🤗')">🤗</span>
+          <span class="sticker-item" onclick="sendSticker('☕')">☕</span>
+          <span class="sticker-item" onclick="sendSticker('🔥')">🔥</span>
+          <span class="sticker-item" onclick="sendSticker('✨')">✨</span>
+          <span class="sticker-item" onclick="sendSticker('😴')">😴</span>
+          <span class="sticker-item" onclick="sendSticker('❤️')">❤️</span>
+          <span class="sticker-item" onclick="sendSticker('😎')">😎</span>
+          <span class="sticker-item" onclick="sendSticker('🤔')">🤔</span>
+          <span class="sticker-item" onclick="sendSticker('😘')">😘</span>
+          <span class="sticker-item" onclick="sendSticker('🎉')">🎉</span>
+          <span class="sticker-item" onclick="sendSticker('💯')">💯</span>
+        </div>
+
+        <footer class="chat-footer">
+          <button class="icon-btn" title="Stiker" onclick="toggleStickerPicker()">😊</button>
+          <button class="icon-btn" title="Kirim Foto" onclick="document.getElementById('imageInput').click()">📎</button>
+          <input type="file" id="imageInput" accept="image/*" style="display:none;" onchange="prepareImageMessage(event)" />
+
+          <input type="text" class="message-input" id="messageInput" placeholder="Ketik pesan" oninput="toggleMicSendBtn()" onkeypress="if(event.key === 'Enter') sendMessage()" />
+
+          <div class="recording-bar" id="recordingBar">
+            <span>🔴 Merekam Voice Note... <span id="recTimer">0:00</span></span>
+            <button style="background:none;border:none;color:#dc2626;font-weight:bold;cursor:pointer;" onclick="cancelRecording()">Batal</button>
+          </div>
+
+          <button class="action-circle-btn" id="micOrSendBtn" title="Rekam Voice Note" onclick="handleMicOrSend()">🎤</button>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Karakter -->
+  <div class="modal-overlay" id="characterModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="charModalTitle">Buat Karakter Baru</h3>
+        <button style="background:none;border:none;color:#fff;font-size:22px;cursor:pointer;" onclick="closeModal('characterModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Avatar</label>
+          <div class="avatar-upload-preview">
+            <div class="avatar avatar-lg" id="charAvatarPreview" style="background:#008069;">A</div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn-secondary" onclick="document.getElementById('charAvatarInput').click()">Upload Foto</button>
+              <button class="btn-secondary" onclick="randomAvatarColor()">🎨 Warna</button>
+            </div>
+            <input type="file" id="charAvatarInput" accept="image/*" style="display:none;" onchange="handleCharAvatarUpload(event)" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Nama Karakter</label>
+          <input type="text
